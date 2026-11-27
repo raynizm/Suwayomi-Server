@@ -53,12 +53,7 @@ fun hasPermission(
     permission: UserPermission,
 ): Boolean =
     transaction {
-        val isAdmin =
-            UserRolesTable
-                .selectAll()
-                .where { UserRolesTable.user eq userId }
-                .any { it[UserRolesTable.role].equals(UserRole.ADMIN.name, ignoreCase = true) }
-        if (isAdmin) return@transaction true
+        if (isAdmin(userId)) return@transaction true
 
         UserPermissionsTable
             .selectAll()
@@ -66,4 +61,12 @@ fun hasPermission(
                 (UserPermissionsTable.user eq userId) and
                     (UserPermissionsTable.permission eq permission.name)
             }.count() > 0
+    }
+
+fun isAdmin(userId: Int): Boolean =
+    transaction {
+        UserRolesTable
+            .selectAll()
+            .where { UserRolesTable.user eq userId }
+            .any { it[UserRolesTable.role].equals(UserRole.ADMIN.name, ignoreCase = true) }
     }

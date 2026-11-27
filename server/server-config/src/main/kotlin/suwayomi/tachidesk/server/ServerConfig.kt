@@ -1158,6 +1158,22 @@ class ServerConfig(
         minLength = 1
     )
 
+    val corsAllowedOrigins: MutableStateFlow<List<String>> by ListSetting<String>(
+        protoNumber = 101,
+        group = SettingGroup.NETWORK,
+        privacySafe = false,
+        defaultValue = emptyList(),
+        itemToValidValue = { origin -> origin.ifBlank { null } },
+        typeInfo =
+            SettingsRegistry.PartialTypeInfo(
+                specificType = "List<String>",
+            ),
+        description =
+            "Other websites (e.g. \"http://localhost:3000\") that may use the API while authMode is NONE. " +
+                "The server's own origin is always allowed",
+        excludeFromBackup = true,
+    )
+
     /** ****************************************************************** **/
     /**                                                                    **/
     /**                          Renamed settings                          **/

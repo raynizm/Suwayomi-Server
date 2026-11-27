@@ -18,6 +18,7 @@ import suwayomi.tachidesk.server.JavalinSetup.Attribute
 import suwayomi.tachidesk.server.JavalinSetup.getAttribute
 import suwayomi.tachidesk.server.serverConfig
 import suwayomi.tachidesk.server.user.UnauthorizedException
+import suwayomi.tachidesk.server.user.requireAdmin
 import suwayomi.tachidesk.server.user.requireUser
 import suwayomi.tachidesk.server.util.ServerSubpath
 import suwayomi.tachidesk.server.util.handler
@@ -66,7 +67,8 @@ object WebViewController {
 
     fun webviewWS(ws: WsConfig) {
         ws.onConnect { ctx ->
-            ctx.getAttribute(Attribute.TachideskUser).requireUser()
+            // the server side browser reaches the server's network and shares its cookies between users
+            ctx.getAttribute(Attribute.TachideskUser).requireAdmin()
             WebView.addClient(ctx)
         }
         ws.onMessage { ctx ->

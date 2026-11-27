@@ -31,6 +31,11 @@ fun UserType.requireUser(): Int =
         UserType.Visitor -> throw UnauthorizedException()
     }
 
+fun UserType.requireAdmin() {
+    requireUser()
+    if (this !is UserType.Admin) throw ForbiddenException()
+}
+
 fun UserType.requireUserWithBasicFallback(ctx: Context): Int =
     when (this) {
         is UserType.Admin -> {

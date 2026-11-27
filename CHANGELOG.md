@@ -28,6 +28,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - (**WebView**) Stream frames as JPEG binary messages at up to 20 fps, sending only the latest frame and waiting for the client to receive the previous ones, instead of a PNG in JSON for every repaint
 
 ### Fixed
+- (**Security**) Refuse requests from other websites while `authMode` is `NONE`, add setting `corsAllowedOrigins` to allow some
+- (**Security/WebView**) Only admins may use the WebView, and it only loads http(s) URLs
+- (**Security/Users**) A non-admin user manager can no longer modify or recover admin accounts, or grant permissions they don't hold
 - (**API**) Answer 424 instead of 500 when a source fails
 - (**Auth**) Stop logging routine expired-token rejections as errors
 - (**Backup/Sync**) Keep cached covers on restore and sync unless the manga is new or its thumbnail url changed

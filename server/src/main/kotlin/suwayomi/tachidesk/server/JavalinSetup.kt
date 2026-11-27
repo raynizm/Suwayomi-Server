@@ -16,7 +16,9 @@ import io.javalin.apibuilder.ApiBuilder.after
 import io.javalin.apibuilder.ApiBuilder.path
 import io.javalin.config.RoutesConfig
 import io.javalin.http.Context
+import io.javalin.http.ForbiddenResponse
 import io.javalin.http.HandlerType
+import io.javalin.http.Header
 import io.javalin.http.HttpStatus
 import io.javalin.http.NotFoundResponse
 import io.javalin.http.RedirectResponse
@@ -196,7 +198,29 @@ object JavalinSetup {
         )
     }
 
+    // Without a login, the Origin header is all that keeps other websites from using the API
+    fun RoutesConfig.defineOriginCheck() {
+        before { it.requireAllowedOrigin() }
+        wsBeforeUpgrade { it.requireAllowedOrigin() }
+    }
+
+    private fun Context.requireAllowedOrigin() {
+        if (serverConfig.authMode.value != AuthMode.NONE) return
+        // only browsers send it, other clients are unaffected
+        val origin = header(Header.ORIGIN) ?: return
+
+        val authority = runCatching { URI(origin).rawAuthority }.getOrNull()
+        val isSameOrigin = authority != null && authority.equals(header(Header.HOST), ignoreCase = true)
+        val isConfigured = serverConfig.corsAllowedOrigins.value.any { it.trimEnd('/').equals(origin, ignoreCase = true) }
+        if (!isSameOrigin && !isConfigured) {
+            logger.warn { "Refused a request from origin $origin, add it to server.corsAllowedOrigins to allow it" }
+            throw ForbiddenResponse("Origin not allowed")
+        }
+    }
+
     fun RoutesConfig.defineCore() {
+        defineOriginCheck()
+
         val loginPath = ServerSubpath.maybeAddAsPrefix("/login.html")
 
         get(loginPath) { ctx ->

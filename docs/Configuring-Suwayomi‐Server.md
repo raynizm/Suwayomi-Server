@@ -24,8 +24,10 @@ Suwayomi will create a default configuration file when one doesn't exist, you ca
 ```conf
 server.ip = "0.0.0.0"
 server.port = 4567
+server.corsAllowedOrigins = []
 ```
 - `server.ip` can be an IP or domain name.
+- `server.corsAllowedOrigins` lists other websites that may use the API while `server.authMode` is `none`, for example `["http://localhost:3000"]`. The server's own address is always allowed. Add the address here if you use a separately hosted web client, or a reverse proxy that changes the `Host` header.
 
 ### Socks5 proxy
 ```

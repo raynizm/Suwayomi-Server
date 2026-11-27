@@ -25,11 +25,13 @@ import suwayomi.tachidesk.graphql.server.getAttribute
 import suwayomi.tachidesk.manga.impl.util.lang.isNotEmpty
 import suwayomi.tachidesk.server.JavalinSetup.Attribute
 import suwayomi.tachidesk.server.JavalinSetup.future
+import suwayomi.tachidesk.server.user.ForbiddenException
 import suwayomi.tachidesk.server.user.SessionVersion
 import suwayomi.tachidesk.server.user.UserCodeService
 import suwayomi.tachidesk.server.user.UserPermission
 import suwayomi.tachidesk.server.user.UserRole
 import suwayomi.tachidesk.server.user.UserType
+import suwayomi.tachidesk.server.user.isAdmin
 import java.util.concurrent.CompletableFuture
 import suwayomi.tachidesk.graphql.types.UserType as GqlUserType
 
@@ -106,10 +108,30 @@ class UserMutation {
         val clientMutationId: String?,
     )
 
+    // a user manager must not be able to hand out more than they hold themselves
+    private fun requireHeld(
+        held: List<UserPermission>,
+        granted: Collection<UserPermission>,
+    ) {
+        if (!held.containsAll(granted)) throw ForbiddenException()
+    }
+
+    private fun requireAdminToActOn(
+        role: List<UserRole>,
+        targetUserId: Int,
+    ) {
+        if (UserRole.ADMIN !in role && isAdmin(targetUserId)) throw ForbiddenException()
+    }
+
     @RequireAuth
     @RequirePermissions(UserPermission.MANAGE_USERS)
-    fun register(input: RegisterInput): RegisterPayload {
+    fun register(
+        @GraphQLIgnore
+        permissions: List<UserPermission>,
+        input: RegisterInput,
+    ): RegisterPayload {
         val (clientMutationId, username, password, userPermissions) = input
+        requireHeld(permissions, userPermissions.orEmpty())
 
         val userExists =
             transaction {
@@ -146,8 +168,12 @@ class UserMutation {
     fun createRecoveryCode(
         @GraphQLIgnore
         userId: Int,
+        @GraphQLIgnore
+        role: List<UserRole>,
         input: CreateRecoveryCodeInput,
     ): CreateRecoveryCodePayload {
+        requireAdminToActOn(role, input.userId)
+
         val issued = UserCodeService.createRecoveryCode(input.userId, userId)
 
         return CreateRecoveryCodePayload(
@@ -174,8 +200,12 @@ class UserMutation {
     fun createRegistrationCode(
         @GraphQLIgnore
         userId: Int,
+        @GraphQLIgnore
+        permissions: List<UserPermission>,
         input: CreateRegistrationCodeInput,
     ): CreateRegistrationCodePayload {
+        requireHeld(permissions, input.permissions.orEmpty())
+
         val issued = UserCodeService.createRegistrationCode(userId, input.permissions)
 
         return CreateRegistrationCodePayload(
@@ -298,9 +328,11 @@ class UserMutation {
     fun updateUser(
         @GraphQLIgnore
         role: List<UserRole>,
+        @GraphQLIgnore
+        permissions: List<UserPermission>,
         input: UpdateUserInput,
     ): UpdateUserPayload {
-        val (clientMutationId, userId, permissions, newRole) = input
+        val (clientMutationId, userId, newPermissions, newRole) = input
         require(userId != 1) {
             "The built-in admin user cannot be modified"
         }
@@ -313,6 +345,8 @@ class UserMutation {
             }
         }
 
+        requireAdminToActOn(role, userId)
+
         transaction {
             UserAccountTable
                 .selectAll()
@@ -320,10 +354,17 @@ class UserMutation {
                 .firstOrNull()
                 ?: throw IllegalArgumentException("user $userId not found")
 
-            if (permissions != null) {
+            if (newPermissions != null) {
+                val existing =
+                    UserPermissionsTable
+                        .selectAll()
+                        .where { UserPermissionsTable.user eq userId }
+                        .map { it[UserPermissionsTable.permission] }
+                requireHeld(permissions, newPermissions.filterNot { it.name in existing })
+
                 UserPermissionsTable.deleteWhere { UserPermissionsTable.user eq userId }
 
-                UserPermissionsTable.batchInsert(permissions) { permission ->
+                UserPermissionsTable.batchInsert(newPermissions) { permission ->
                     this[UserPermissionsTable.user] = userId
                     this[UserPermissionsTable.permission] = permission.name
                 }

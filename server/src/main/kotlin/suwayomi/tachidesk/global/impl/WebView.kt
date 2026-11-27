@@ -129,13 +129,33 @@ object WebView : Websocket<String>() {
     @SerialName("frameReceived")
     class JsFrameReceivedMessage : TypeObject()
 
+    private val otherScheme = Regex("^[a-z][a-z0-9+.-]*:(?![0-9])", RegexOption.IGNORE_CASE)
+    private val webScheme = Regex("^https?:", RegexOption.IGNORE_CASE)
+
+    /** [url] as an http(s) URL, or null if it uses any other scheme (file:, chrome:, ...) */
+    fun toWebUrl(url: String): String? {
+        val trimmed = url.trim()
+        return when {
+            trimmed.isEmpty() -> null
+            webScheme.containsMatchIn(trimmed) -> trimmed
+            otherScheme.containsMatchIn(trimmed) -> null
+            else -> "http://$trimmed"
+        }
+    }
+
     override fun handleRequest(ctx: WsMessageContext) {
+        // a connection that was refused must not drive the WebView of an accepted one
+        if (!clients.containsKey(ctx.sessionId())) return
         val dr = driver ?: return
         try {
             val event = Json.decodeFromString<TypeObject>(ctx.message())
             when (event) {
                 is LoadUrlMessage -> {
-                    val url = event.url
+                    val url = toWebUrl(event.url)
+                    if (url == null) {
+                        logger.warn { "Refusing to load URL ${event.url}" }
+                        return
+                    }
                     dr.loadUrl(url)
                     dr.resize(event.width, event.height)
                     logger.debug { "Loading URL $url" }

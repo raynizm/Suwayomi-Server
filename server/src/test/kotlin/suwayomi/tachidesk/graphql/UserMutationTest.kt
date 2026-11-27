@@ -437,6 +437,81 @@ class UserMutationTest : GraphQLTest() {
         )
     }
 
+    private val managerPermissions = listOf(UserPermission.MANAGE_USERS, UserPermission.DOWNLOAD_CHAPTERS)
+
+    private fun userManager(): UserType = UserType.User(createTestUser("manager"), managerPermissions)
+
+    private fun createTestAdmin(username: String): Int =
+        createTestUser(username).also { userId ->
+            transaction {
+                UserRolesTable.insert {
+                    it[UserRolesTable.user] = userId
+                    it[UserRolesTable.role] = UserRole.ADMIN.name
+                }
+            }
+        }
+
+    private fun mutate(
+        name: String,
+        inputType: String,
+        input: Map<String, Any?>,
+        user: UserType,
+    ): GraphQLResponse<*> =
+        graphql(
+            "mutation(${'$'}input: $inputType!) { $name(input: ${'$'}input) { clientMutationId } }",
+            mapOf("input" to input),
+            user = user,
+        )
+
+    @Test
+    fun userManagerCannotCreateARecoveryCodeForAnAdmin() {
+        val target = createTestAdmin("otheradmin")
+
+        mutate("createRecoveryCode", "CreateRecoveryCodeInput", mapOf("userId" to target), userManager()).assertForbidden()
+        createRecoveryCodeFor(target) // an admin still can
+    }
+
+    @Test
+    fun userManagerCannotModifyAnAdmin() {
+        val target = createTestAdmin("otheradmin")
+
+        mutate("updateUser", "UpdateUserInput", mapOf("userId" to target, "permissions" to emptyList<String>()), userManager())
+            .assertForbidden()
+    }
+
+    @Test
+    fun userManagerCannotGrantAPermissionTheyDoNotHold() {
+        val manager = userManager()
+        val target = createTestUser("targetuser")
+        val permissions = listOf("MANAGE_SETTINGS")
+
+        mutate("updateUser", "UpdateUserInput", mapOf("userId" to target, "permissions" to permissions), manager)
+            .assertForbidden()
+        mutate("register", "RegisterInput", mapOf("username" to "new", "password" to "pw", "userPermissions" to permissions), manager)
+            .assertForbidden()
+        mutate("createRegistrationCode", "CreateRegistrationCodeInput", mapOf("permissions" to permissions), manager)
+            .assertForbidden()
+    }
+
+    @Test
+    fun userManagerCanGrantHeldPermissionsAndKeepExistingOnes() {
+        val manager = userManager()
+        val target = createTestUser("targetuser")
+        transaction {
+            UserPermissionsTable.insert {
+                it[UserPermissionsTable.user] = target
+                it[UserPermissionsTable.permission] = UserPermission.MANAGE_SETTINGS.name
+            }
+        }
+
+        mutate(
+            "updateUser",
+            "UpdateUserInput",
+            mapOf("userId" to target, "permissions" to listOf("MANAGE_SETTINGS", "DOWNLOAD_CHAPTERS")),
+            manager,
+        ).assertNoErrors()
+    }
+
     @Test
     fun userCodeOperationsRequireManageUsers() {
         val regularUser = UserType.User(createTestUser("regularuser"), listOf(UserPermission.DOWNLOAD_CHAPTERS))
