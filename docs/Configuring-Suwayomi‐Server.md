@@ -174,10 +174,10 @@ server.maxLogFolderSize = "100mb"
 
 ### Extension/Source
 ```
-server.extensionStores = []
+server.extensionStores = ["https://github.com/keiyoushi/extensions/raw/repo/index.pb"]
 server.maxSourcesInParallel = 6
 ```
-- `server.extensionStores` is a list of extension stores (previously called repositories) for custom sources. Uses the same format as Mihon; each entry is expected to be a string URL pointing to a JSON or PROTOBUF file representing the repository.
+- `server.extensionStores` is a list of extension stores (previously called repositories) for custom sources. Uses the same format as Mihon; each entry is expected to be a string URL pointing to a JSON or PROTOBUF file representing the repository. New installs start with the keiyoushi store; set the list to `[]` to have none.
 - `server.maxSourcesInParallel = 6` sets how many sources can do requests (updates, downloads) in parallel. Updates/downloads are grouped by source and all mangas of a source are updated/downloaded synchronously. Range: 1 <= n <= 20.
 
 ### Backup

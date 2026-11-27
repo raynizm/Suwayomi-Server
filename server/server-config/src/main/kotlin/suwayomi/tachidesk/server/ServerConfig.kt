@@ -1115,7 +1115,7 @@ class ServerConfig(
         protoNumber = 97,
         group = SettingGroup.EXTENSION,
         privacySafe = false,
-        defaultValue = emptyList(),
+        defaultValue = listOf("https://github.com/keiyoushi/extensions/raw/repo/index.pb"),
         requiresRestart = true,
         itemValidator = { url ->
             if (url.isNotEmpty()) {
