@@ -17,7 +17,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - (**Tracker**) Add MangaBaka tracker
 
 ### Changed
+- (**Source**) Drop search results whose title does not contain the searched words
 - (**Extension/Settings**) New installs start with the keiyoushi extension store instead of none
+- (**Source**) Keep search results for 15 minutes, so repeating a search does not ask the source again
 - (**Manga/API**) Find cached covers and pages by their usual extensions instead of listing their whole directory for each image
 - (**GraphQL**) Count the nodes of list fields in SQL when `totalCount` is their only selection
 - (**GraphQL**) Find manga with duplicate chapter numbers with one group per manga instead of one per chapter number

@@ -30,7 +30,9 @@ import suwayomi.tachidesk.graphql.types.SourceType
 import suwayomi.tachidesk.graphql.types.preferenceOf
 import suwayomi.tachidesk.graphql.types.updateFilterList
 import suwayomi.tachidesk.manga.impl.MangaList.insertOrUpdate
+import suwayomi.tachidesk.manga.impl.SearchCache
 import suwayomi.tachidesk.manga.impl.Source
+import suwayomi.tachidesk.manga.impl.TitleMatch
 import suwayomi.tachidesk.manga.impl.util.source.GetSource
 import suwayomi.tachidesk.manga.model.dataclass.ContentWarning
 import suwayomi.tachidesk.manga.model.table.MangaTable
@@ -316,11 +318,15 @@ class SourceMutation {
             val mangasPage =
                 when (type) {
                     FetchSourceMangaType.SEARCH -> {
-                        source.getSearchManga(
-                            page = page,
-                            query = query.orEmpty(),
-                            filters = updateFilterList(source, filters),
-                        )
+                        val found =
+                            SearchCache.get(source, page, query.orEmpty(), filters) {
+                                source.getSearchManga(
+                                    page = page,
+                                    query = query.orEmpty(),
+                                    filters = updateFilterList(source, filters),
+                                )
+                            }
+                        found.copy(mangas = found.mangas.filter { TitleMatch.matches(it.title, query.orEmpty()) })
                     }
 
                     FetchSourceMangaType.POPULAR -> {
