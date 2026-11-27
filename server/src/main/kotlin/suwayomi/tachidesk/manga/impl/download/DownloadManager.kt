@@ -33,7 +33,6 @@ import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
 import suwayomi.tachidesk.graphql.types.ChapterDownloadReorder
-import suwayomi.tachidesk.manga.impl.download.model.DownloadChapter
 import suwayomi.tachidesk.manga.impl.download.model.DownloadQueueItem
 import suwayomi.tachidesk.manga.impl.download.model.DownloadState.Error
 import suwayomi.tachidesk.manga.impl.download.model.DownloadState.Queued
@@ -41,7 +40,6 @@ import suwayomi.tachidesk.manga.impl.download.model.DownloadStatus
 import suwayomi.tachidesk.manga.impl.download.model.DownloadUpdate
 import suwayomi.tachidesk.manga.impl.download.model.DownloadUpdateType
 import suwayomi.tachidesk.manga.impl.download.model.DownloadUpdates
-import suwayomi.tachidesk.manga.impl.download.model.OldDownloadStatus
 import suwayomi.tachidesk.manga.impl.download.model.Status
 import suwayomi.tachidesk.manga.model.dataclass.ChapterDataClass
 import suwayomi.tachidesk.manga.model.dataclass.MangaDataClass
@@ -185,40 +183,6 @@ object DownloadManager {
                 Status.Stopped
             },
             downloadQueue.toList(),
-        )
-
-    fun getOldStatus(status: DownloadStatus): OldDownloadStatus =
-        OldDownloadStatus(
-            status.status,
-            run {
-                val items = status.queue
-                val mangaIds = items.map { it.mangaId }.toSet()
-                val chapterIds = items.map { it.chapterId }.toSet()
-                transaction {
-                    val mangas =
-                        MangaTable
-                            .selectAll()
-                            .where { MangaTable.id inList mangaIds }
-                            .associateBy({ it[MangaTable.id].value }, { MangaTable.toDataClass(it) })
-                    val chapters =
-                        ChapterTable
-                            .selectAll()
-                            .where { ChapterTable.id inList chapterIds }
-                            .associateBy({ it[ChapterTable.id].value }, { ChapterTable.toDataClass(it) })
-                    items.mapNotNull {
-                        DownloadChapter(
-                            it.chapterIndex,
-                            it.mangaId,
-                            chapters[it.chapterId] ?: return@mapNotNull null,
-                            mangas[it.mangaId] ?: return@mapNotNull null,
-                            it.state,
-                            it.progress,
-                            it.tries,
-                            it.errorMessage,
-                        )
-                    }
-                }
-            },
         )
 
     private fun getDownloadUpdates(addInitial: Boolean = false): DownloadUpdates =

@@ -256,51 +256,6 @@ object Manga {
         return sManga
     }
 
-    suspend fun getMangaFull(
-        userId: Int,
-        mangaId: Int,
-        onlineFetch: Boolean = false,
-    ): MangaDataClass {
-        val mangaDaaClass = getManga(mangaId, onlineFetch)
-
-        return transaction {
-            val unreadCount =
-                ChapterTable
-                    .getWithUserData(userId)
-                    .selectAll()
-                    .where { (ChapterTable.manga eq mangaId) and (ChapterUserTable.isRead eq false or (ChapterUserTable.isRead.isNull())) }
-                    .count()
-
-            val downloadCount =
-                ChapterTable
-                    .getWithUserData(userId)
-                    .selectAll()
-                    .where { (ChapterTable.manga eq mangaId) and (ChapterUserTable.isDownloaded eq true) }
-                    .count()
-
-            val chapterCount =
-                ChapterTable
-                    .selectAll()
-                    .where { (ChapterTable.manga eq mangaId) }
-                    .count()
-
-            val lastChapterRead =
-                ChapterTable
-                    .getWithUserData(userId)
-                    .selectAll()
-                    .where { (ChapterTable.manga eq mangaId) }
-                    .orderBy(ChapterTable.sourceOrder to SortOrder.DESC)
-                    .firstOrNull { it.getOrNull(ChapterUserTable.isRead) == true }
-
-            mangaDaaClass.copy(
-                unreadCount = unreadCount,
-                downloadCount = downloadCount,
-                chapterCount = chapterCount,
-                lastChapterRead = lastChapterRead?.let { ChapterTable.toDataClass(it) },
-            )
-        }
-    }
-
     fun getMangaMetaMap(
         userId: Int,
         mangaId: Int,

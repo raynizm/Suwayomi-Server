@@ -25,7 +25,6 @@ import suwayomi.tachidesk.manga.impl.track.tracker.model.toTrack
 import suwayomi.tachidesk.manga.impl.track.tracker.model.toTrackRecordDataClass
 import suwayomi.tachidesk.manga.model.dataclass.MangaTrackerDataClass
 import suwayomi.tachidesk.manga.model.dataclass.TrackSearchDataClass
-import suwayomi.tachidesk.manga.model.dataclass.TrackerDataClass
 import suwayomi.tachidesk.manga.model.table.ChapterTable
 import suwayomi.tachidesk.manga.model.table.ChapterUserTable
 import suwayomi.tachidesk.manga.model.table.TrackRecordTable
@@ -52,21 +51,6 @@ import java.io.InputStream
 object Track {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val logger = KotlinLogging.logger {}
-
-    fun getTrackerList(userId: Int): List<TrackerDataClass> {
-        val trackers = TrackerManager.services
-        return trackers.map {
-            val isLogin = it.isLoggedIn(userId)
-            val authUrl = if (isLogin) null else it.authUrl()
-            TrackerDataClass(
-                id = it.id,
-                name = it.name,
-                icon = proxyThumbnailUrl(it.id),
-                isLogin = isLogin,
-                authUrl = authUrl,
-            )
-        }
-    }
 
     suspend fun login(
         userId: Int,

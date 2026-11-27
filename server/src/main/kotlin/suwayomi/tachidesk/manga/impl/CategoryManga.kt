@@ -89,21 +89,6 @@ object CategoryManga {
         }
     }
 
-    fun removeMangaFromCategory(
-        userId: Int,
-        mangaId: Int,
-        categoryId: Int,
-    ) {
-        if (categoryId == Category.getDefaultCategoryId(userId)) return
-        transaction {
-            CategoryMangaTable.deleteWhere {
-                (CategoryMangaTable.category eq categoryId) and
-                    (CategoryMangaTable.manga eq mangaId) and
-                    (CategoryMangaTable.user eq userId)
-            }
-        }
-    }
-
     fun removeMangaFromAllCategories(
         userId: Int,
         mangaId: Int,

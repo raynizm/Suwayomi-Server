@@ -15,13 +15,11 @@ import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.util.chapter.ChapterRecognition
 import eu.kanade.tachiyomi.util.chapter.ChapterSanitizer.sanitize
 import io.github.oshai.kotlinlogging.KotlinLogging
-import kotlinx.serialization.Serializable
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.dao.id.EntityID
 import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.core.greater
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.less
 import org.jetbrains.exposed.v1.core.notExists
@@ -43,16 +41,12 @@ import suwayomi.tachidesk.manga.impl.download.DownloadManager
 import suwayomi.tachidesk.manga.impl.track.Track
 import suwayomi.tachidesk.manga.impl.util.updateChapterDownloadDir
 import suwayomi.tachidesk.manga.model.dataclass.ChapterDataClass
-import suwayomi.tachidesk.manga.model.dataclass.MangaChapterDataClass
-import suwayomi.tachidesk.manga.model.dataclass.PaginatedList
-import suwayomi.tachidesk.manga.model.dataclass.paginatedFrom
 import suwayomi.tachidesk.manga.model.table.ChapterMetaTable
 import suwayomi.tachidesk.manga.model.table.ChapterTable
 import suwayomi.tachidesk.manga.model.table.ChapterUserTable
 import suwayomi.tachidesk.manga.model.table.MangaTable
 import suwayomi.tachidesk.manga.model.table.MangaUserTable
 import suwayomi.tachidesk.manga.model.table.PageTable
-import suwayomi.tachidesk.manga.model.table.getWithUserData
 import suwayomi.tachidesk.manga.model.table.toDataClass
 import suwayomi.tachidesk.server.settings.userConfig
 import suwayomi.tachidesk.server.settings.value
@@ -611,115 +605,6 @@ object Chapter {
         val isDownloadRequested: Boolean,
     )
 
-    @Serializable
-    data class ChapterChange(
-        val isRead: Boolean? = null,
-        val isBookmarked: Boolean? = null,
-        val lastPageRead: Int? = null,
-        val delete: Boolean? = null,
-    )
-
-    @Serializable
-    data class MangaChapterBatchEditInput(
-        val chapterIds: List<Int>? = null,
-        val chapterIndexes: List<Int>? = null,
-        val change: ChapterChange?,
-    )
-
-    @Serializable
-    data class ChapterBatchEditInput(
-        val chapterIds: List<Int>? = null,
-        val change: ChapterChange?,
-    )
-
-    suspend fun modifyChapters(
-        userId: Int,
-        input: MangaChapterBatchEditInput,
-        mangaId: Int? = null,
-    ) {
-        // Make sure change is defined
-        if (input.change == null) return
-        val (isRead, isBookmarked, lastPageRead, delete) = input.change
-
-        // Handle deleting separately
-        if (delete == true) {
-            deleteChapters(userId, input, mangaId)
-        }
-
-        // return early if there are no other changes
-        if (listOfNotNull(isRead, isBookmarked, lastPageRead).isEmpty()) return
-
-        // Make sure some filter is defined
-        val condition =
-            when {
-                mangaId != null -> {
-                    // mangaId is not null, scope query under manga
-                    when {
-                        input.chapterIds != null -> {
-                            (ChapterTable.manga eq mangaId) and (ChapterTable.id inList input.chapterIds)
-                        }
-
-                        input.chapterIndexes != null -> {
-                            (ChapterTable.manga eq mangaId) and (ChapterTable.sourceOrder inList input.chapterIndexes)
-                        }
-
-                        else -> {
-                            null
-                        }
-                    }
-                }
-
-                else -> {
-                    // mangaId is null, only chapterIndexes is valid for this case
-                    when {
-                        input.chapterIds != null -> {
-                            (ChapterTable.id inList input.chapterIds)
-                        }
-
-                        else -> {
-                            null
-                        }
-                    }
-                }
-            } ?: return
-
-        transaction {
-            val now = Instant.now().epochSecond
-            val chapters =
-                ChapterTable
-                    .select(ChapterTable.id)
-                    .where { condition }
-                    .map { it[ChapterTable.id].value }
-
-            ChapterUserTable.batchUpsert(chapters, ChapterUserTable.chapter, ChapterUserTable.user) { chapter ->
-                this[ChapterUserTable.user] = userId
-                this[ChapterUserTable.chapter] = chapter
-                isRead?.also {
-                    this[ChapterUserTable.isRead] = it
-                }
-                isBookmarked?.also {
-                    this[ChapterUserTable.isBookmarked] = it
-                }
-                lastPageRead?.also {
-                    this[ChapterUserTable.lastPageRead] = it
-                    this[ChapterUserTable.lastReadAt] = now
-                }
-            }
-        }
-
-        if (isRead == true) {
-            val mangaIds =
-                transaction {
-                    ChapterTable
-                        .selectAll()
-                        .where(condition)
-                        .map { it[ChapterTable.manga].value }
-                        .toSet()
-                }
-            Track.asyncTrackChapter(userId, mangaIds)
-        }
-    }
-
     fun getChaptersMetaMaps(
         userId: Int,
         chapterIds: List<Int>,
@@ -731,17 +616,6 @@ object Chapter {
                 .groupBy { it[ChapterMetaTable.ref].value }
                 .mapValues { it.value.associate { it[ChapterMetaTable.key] to it[ChapterMetaTable.value] } }
                 .withDefault { emptyMap() }
-        }
-
-    fun getChapterMetaMap(
-        userId: Int,
-        chapter: Int,
-    ): Map<String, String> =
-        transaction {
-            ChapterMetaTable
-                .selectAll()
-                .where { ChapterMetaTable.user eq userId and (ChapterMetaTable.ref eq chapter) }
-                .associate { it[ChapterMetaTable.key] to it[ChapterMetaTable.value] }
         }
 
     fun modifyChapterMeta(
@@ -850,29 +724,6 @@ object Chapter {
         }
     }
 
-    private suspend fun deleteChapters(
-        userId: Int,
-        input: MangaChapterBatchEditInput,
-        mangaId: Int? = null,
-    ) {
-        val chapterIds =
-            input.chapterIds
-                ?: if (input.chapterIndexes != null && mangaId != null) {
-                    transaction {
-                        ChapterTable
-                            .select(ChapterTable.id)
-                            .where {
-                                (ChapterTable.sourceOrder inList input.chapterIndexes) and
-                                    (ChapterTable.manga eq mangaId)
-                            }.map { it[ChapterTable.id].value }
-                    }
-                } else {
-                    return
-                }
-
-        deleteDownloadedChapters(userId, chapterIds)
-    }
-
     /**
      * Clears the download request of [userId] for the given chapters and removes the
      * shared download only if no user has requested it anymore.
@@ -924,25 +775,6 @@ object Chapter {
             DownloadManager.dequeue(chapterIdsWithoutRequest)
         }
     }
-
-    fun getRecentChapters(
-        userId: Int,
-        pageNum: Int,
-    ): PaginatedList<MangaChapterDataClass> =
-        paginatedFrom(pageNum) {
-            transaction {
-                (ChapterTable innerJoin MangaTable.getWithUserData(userId))
-                    .selectAll()
-                    .where { (MangaUserTable.inLibrary eq true) and (ChapterTable.fetchedAt greater MangaUserTable.inLibraryAt) }
-                    .orderBy(ChapterTable.fetchedAt to SortOrder.DESC)
-                    .map {
-                        MangaChapterDataClass(
-                            MangaTable.toDataClass(it),
-                            ChapterTable.toDataClass(it),
-                        )
-                    }
-            }
-        }
 
     fun updateChapterProgress(
         userId: Int,

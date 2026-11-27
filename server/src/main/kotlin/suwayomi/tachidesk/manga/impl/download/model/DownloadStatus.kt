@@ -12,11 +12,6 @@ enum class Status {
     Started,
 }
 
-data class OldDownloadStatus(
-    val status: Status,
-    val queue: List<DownloadChapter>,
-)
-
 data class DownloadStatus(
     val status: Status,
     val queue: List<DownloadQueueItem>,

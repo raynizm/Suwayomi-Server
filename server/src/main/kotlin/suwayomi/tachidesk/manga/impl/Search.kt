@@ -29,17 +29,6 @@ object Search {
         return searchManga.processEntries(sourceId)
     }
 
-    suspend fun sourceFilter(
-        sourceId: Long,
-        pageNum: Int,
-        filter: FilterData,
-    ): PagedMangaListDataClass {
-        val source = getSourceOrStub(sourceId)
-        val filterList = if (filter.filter != null) buildFilterList(sourceId, filter.filter) else source.getFilterList()
-        val searchManga = source.getSearchManga(pageNum, filter.searchTerm ?: "", filterList)
-        return searchManga.processEntries(sourceId)
-    }
-
     private val filterListCache = mutableMapOf<Long, FilterList>()
 
     private fun getFilterListOf(
@@ -165,15 +154,6 @@ object Search {
         return filterList
     }
 
-    suspend fun buildFilterList(
-        sourceId: Long,
-        changes: List<FilterChange>,
-    ): FilterList {
-        val source = getSourceOrStub(sourceId)
-        val filterList = source.getFilterList()
-        return updateFilterList(filterList, changes)
-    }
-
     private val jsonMapper: JsonMapper by injectLazy()
 
     @Serializable
@@ -181,15 +161,4 @@ object Search {
         val position: Int,
         val state: String,
     )
-
-    @Serializable
-    data class FilterData(
-        val searchTerm: String?,
-        val filter: List<FilterChange>?,
-    )
-
-    @Suppress("UNUSED_PARAMETER")
-    fun sourceGlobalSearch(searchTerm: String) {
-        // TODO
-    }
 }

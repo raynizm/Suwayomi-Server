@@ -148,12 +148,6 @@ suspend fun getChapterDownloadReadyById(
     chapterId: Int,
 ): ChapterDataClass = getChapterDownloadReady(userId = userId, chapterId = chapterId)
 
-suspend fun getChapterDownloadReadyByIndex(
-    userId: Int,
-    chapterIndex: Int,
-    mangaId: Int,
-): ChapterDataClass = getChapterDownloadReady(userId = userId, chapterIndex = chapterIndex, mangaId = mangaId)
-
 private val mutexByChapterId: Cache<Int, Mutex> =
     Cache
         .Builder<Int, Mutex>()

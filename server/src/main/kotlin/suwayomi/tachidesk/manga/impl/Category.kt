@@ -264,42 +264,6 @@ object Category {
             }
         }
 
-    fun getCategorySize(
-        userId: Int,
-        categoryId: Int,
-    ): Int =
-        transaction {
-            if (categoryId == getDefaultCategoryId(userId)) {
-                MangaTable
-                    .getWithUserData(userId)
-                    .leftJoin(
-                        CategoryMangaTable,
-                        onColumn = { MangaTable.id },
-                        otherColumn = { CategoryMangaTable.manga },
-                        additionalConstraint = { CategoryMangaTable.user eq userId },
-                    ).selectAll()
-                    .where { MangaUserTable.inLibrary eq true }
-                    .andWhere { CategoryMangaTable.manga.isNull() }
-            } else {
-                CategoryMangaTable
-                    .leftJoin(MangaTable.getWithUserData(userId))
-                    .selectAll()
-                    .where { CategoryMangaTable.category eq categoryId and (CategoryMangaTable.user eq userId) }
-                    .andWhere { MangaUserTable.inLibrary eq true }
-            }.count().toInt()
-        }
-
-    fun getCategoryMetaMap(
-        userId: Int,
-        categoryId: Int,
-    ): Map<String, String> =
-        transaction {
-            CategoryMetaTable
-                .selectAll()
-                .where { CategoryMetaTable.ref eq categoryId and (CategoryMetaTable.user eq userId) }
-                .associate { it[CategoryMetaTable.key] to it[CategoryMetaTable.value] }
-        }
-
     fun getCategoriesMetaMaps(
         userId: Int,
         ids: List<Int>,

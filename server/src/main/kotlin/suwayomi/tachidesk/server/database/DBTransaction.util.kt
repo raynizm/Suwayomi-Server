@@ -1,6 +1,5 @@
 package suwayomi.tachidesk.server.database
 
-import org.jetbrains.exposed.v1.core.Transaction
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 import org.jetbrains.exposed.v1.jdbc.transactions.suspendTransaction
@@ -30,16 +29,3 @@ suspend fun <T> dbSuspendTransaction(block: suspend JdbcTransaction.() -> T): T 
         block(currentTransaction)
     }
 }
-
-/**
- * Creates a nested transaction.
- *
- * Any rollback or exception will only roll back the inner (nested) transaction, leaving the parent transaction unaffected.
- *
- * Only works in case "useNestedTransactions" is enabled.
- */
-fun <T> nestedDbTransaction(block: Transaction.() -> T): T =
-    transaction {
-        check(db.useNestedTransactions) { "Nested transactions are not enabled." }
-        block()
-    }
