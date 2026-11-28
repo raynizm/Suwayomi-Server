@@ -19,6 +19,7 @@ import io.github.reactivecircus.cache4k.Cache
 import io.javalin.config.JavalinConfig
 import io.javalin.http.staticfiles.AliasCheck
 import io.javalin.http.staticfiles.Location
+import io.javalin.http.staticfiles.StaticFileConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
@@ -176,13 +177,7 @@ object WebInterfaceManager {
 
         File(applicationDirs.webUIServe).mkdirs()
 
-        config.staticFiles.add { staticFiles ->
-            if (ServerSubpath.isDefined()) staticFiles.hostedPath = ServerSubpath.normalized()
-            // Use canonical path to avoid Jetty alias issues
-            staticFiles.directory = File(applicationDirs.webUIServe).canonicalPath
-            staticFiles.location = Location.EXTERNAL
-            staticFiles.aliasCheck = AliasCheck { _, _ -> true }
-        }
+        addStaticFiles(config, applicationDirs.webUIServe)
 
         serveWebUI = {
             val updatedServableRoot = createServableRoot()
@@ -198,6 +193,36 @@ object WebInterfaceManager {
         GlobalScope.launchIO {
             setupWebUI()
             isSetupComplete.value = true
+        }
+    }
+
+    internal fun addStaticFiles(
+        config: JavalinConfig,
+        directory: String,
+    ) {
+        val subpath = if (ServerSubpath.isDefined()) ServerSubpath.normalized() else ""
+        // the file names of the assets contain a hash of their content, thus a file never changes
+        // has to be added first, otherwise the rule for the whole directory takes precedence
+        addStaticDirectory(config, File(directory, "assets"), "$subpath/assets") {
+            it.headers = mapOf("Cache-Control" to "public, max-age=31536000, immutable")
+        }
+        addStaticDirectory(config, File(directory), subpath.ifEmpty { "/" })
+    }
+
+    private fun addStaticDirectory(
+        config: JavalinConfig,
+        directory: File,
+        path: String,
+        configure: (StaticFileConfig) -> Unit = {},
+    ) {
+        directory.mkdirs()
+        config.staticFiles.add { staticFiles ->
+            staticFiles.hostedPath = path
+            // Use canonical path to avoid Jetty alias issues
+            staticFiles.directory = directory.canonicalPath
+            staticFiles.location = Location.EXTERNAL
+            staticFiles.aliasCheck = AliasCheck { _, _ -> true }
+            configure(staticFiles)
         }
     }
 
