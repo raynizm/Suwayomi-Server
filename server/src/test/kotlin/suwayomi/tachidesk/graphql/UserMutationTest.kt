@@ -574,6 +574,46 @@ class UserMutationTest : GraphQLTest() {
     }
 
     @Test
+    fun rejectedSignUpKeepsTheRegistrationCodeUsable() {
+        val (code, _) = createRegistrationCode()
+
+        redeemRegistrationCode(code, " ", "regpass").assertHasError()
+        redeemRegistrationCode(code, "x".repeat(65), "regpass").assertHasError()
+        redeemRegistrationCode(code, "reguser", "").assertHasError()
+        redeemRegistrationCode(code, "reguser", "x".repeat(73)).assertHasError()
+
+        redeemRegistrationCode(code, "reguser", "regpass").assertNoErrors()
+    }
+
+    @Test
+    fun rejectedPasswordKeepsTheRecoveryCodeUsable() {
+        val userId = createTestUser("badpassuser")
+        val (code, _) = createRecoveryCodeFor(userId)
+
+        redeemRecoveryCode(code, "").assertHasError()
+        redeemRecoveryCode(code, "x".repeat(73)).assertHasError()
+
+        redeemRecoveryCode(code, "newpass").assertNoErrors()
+    }
+
+    @Test
+    fun setPasswordRejectsAnEmptyPassword() {
+        val userId = createTestUser("emptypassuser")
+
+        graphql(
+            """
+            mutation(${'$'}input: SetPasswordInput!) {
+                setPassword(input: ${'$'}input) {
+                    clientMutationId
+                }
+            }
+            """.trimIndent(),
+            mapOf("input" to mapOf("newPassword" to "", "oldPassword" to "password")),
+            user = UserType.User(userId, emptyList()),
+        ).assertHasError()
+    }
+
+    @Test
     fun recoveryCodeRoundTrip() {
         val userId = createTestUser("recoveryuser")
         val (code, _) = createRecoveryCodeFor(userId)

@@ -52,6 +52,9 @@ import suwayomi.tachidesk.server.user.UnauthorizedException
 import suwayomi.tachidesk.server.user.UserType
 import suwayomi.tachidesk.server.user.getUserFromContext
 import suwayomi.tachidesk.server.user.getUserFromWsContext
+import suwayomi.tachidesk.server.user.hasValidBasicAuth
+import suwayomi.tachidesk.server.user.isAuthUser
+import suwayomi.tachidesk.server.user.isLoggedIn
 import suwayomi.tachidesk.server.util.Browser
 import suwayomi.tachidesk.server.util.ServerSubpath
 import suwayomi.tachidesk.server.util.WebInterfaceManager
@@ -64,7 +67,6 @@ import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import kotlin.concurrent.thread
-import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.seconds
 import org.eclipse.jetty.http.HttpException as JettyHttpException
 
@@ -228,8 +230,8 @@ object JavalinSetup {
             ctx.sessionAttribute("form-csrf-token", randomToken)
             val locale: Locale = LocalizationHelper.ctxToLocale(ctx)
             ctx.header("content-type", "text/html")
-            val httpCacheSeconds = 1.days.inWholeSeconds
-            ctx.header("cache-control", "max-age=$httpCacheSeconds")
+            // holds the csrf token of the current session
+            ctx.header("cache-control", "no-store")
             ctx.render(
                 "Login.jte",
                 mapOf(
@@ -245,9 +247,7 @@ object JavalinSetup {
             val sessionToken = ctx.sessionAttribute<String>("form-csrf-token")
             val username = ctx.formParam("user")
             val password = ctx.formParam("pass")
-            val isValid =
-                username == serverConfig.authUsername.value &&
-                    password == serverConfig.authPassword.value
+            val isValid = isAuthUser(username, password)
 
             val error =
                 if (sessionToken == null || ctx.formParam("csrf-token") != sessionToken) {
@@ -257,8 +257,8 @@ object JavalinSetup {
                 } else {
                     ctx.req().changeSessionId()
                     val redirect = ctx.queryParam("redirect") ?: ServerSubpath.maybeAddAsPrefix("/")
-                    val uri = URI(redirect)
-                    if (uri.host != null || uri.scheme != null) {
+                    // browsers read "//host" and "/\\host" as another website
+                    if (!redirect.startsWith("/") || redirect.startsWith("//") || redirect.startsWith("/\\")) {
                         throw IllegalArgumentException("Given redirect is not relative, refusing")
                     }
                     // NOTE: We currently have no session handler attached.
@@ -302,19 +302,7 @@ object JavalinSetup {
 
             val authMode = serverConfig.authMode.value
 
-            fun credentialsValid(): Boolean {
-                val basicAuthCredentials = ctx.basicAuthCredentials() ?: return false
-                val (username, password) = basicAuthCredentials
-                return username == serverConfig.authUsername.value &&
-                    password == serverConfig.authPassword.value
-            }
-
-            fun cookieValid(): Boolean {
-                val username = ctx.sessionAttribute<String>("logged-in") ?: return false
-                return username == serverConfig.authUsername.value
-            }
-
-            if (authMode == AuthMode.SIMPLE_LOGIN && !cookieValid() && !isApi) {
+            if (authMode == AuthMode.SIMPLE_LOGIN && !isLoggedIn(ctx.sessionAttribute("logged-in")) && !isApi) {
                 val url =
                     "$loginPath?redirect=" +
                         URLEncoder.encode(ctx.path() + (ctx.queryString()?.let { "?" + it } ?: ""), Charsets.UTF_8)
@@ -322,7 +310,7 @@ object JavalinSetup {
                 throw RedirectResponse(HttpStatus.SEE_OTHER)
             }
 
-            if (authMode == AuthMode.BASIC_AUTH && !credentialsValid()) {
+            if (authMode == AuthMode.BASIC_AUTH && !ctx.hasValidBasicAuth()) {
                 ctx.header("WWW-Authenticate", "Basic")
                 throw UnauthorizedResponse()
             }
@@ -337,20 +325,13 @@ object JavalinSetup {
             }
 
             ctx.setAttribute(Attribute.TachideskUser, runBlocking { getUserFromContext(ctx) })
-            ctx.setAttribute(Attribute.TachideskBasic, credentialsValid())
+            ctx.setAttribute(Attribute.TachideskBasic, ctx.hasValidBasicAuth())
         }
 
         wsBeforeUpgrade { ctx ->
             val authMode = serverConfig.authMode.value
 
-            fun credentialsValid(): Boolean {
-                val basicAuthCredentials = ctx.basicAuthCredentials() ?: return false
-                val (username, password) = basicAuthCredentials
-                return username == serverConfig.authUsername.value &&
-                    password == serverConfig.authPassword.value
-            }
-
-            if (authMode == AuthMode.BASIC_AUTH && !credentialsValid()) {
+            if (authMode == AuthMode.BASIC_AUTH && !ctx.hasValidBasicAuth()) {
                 ctx.header("WWW-Authenticate", "Basic")
                 throw UnauthorizedResponse()
             }

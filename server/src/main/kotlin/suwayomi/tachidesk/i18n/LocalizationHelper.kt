@@ -1,29 +1,10 @@
 package suwayomi.tachidesk.i18n
 
 import io.javalin.http.Context
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import java.util.Locale
 
 object LocalizationHelper {
-    // Supported language codes (lowercase)
-    private var supportedLocales = emptyList<Locale>()
-
-    @Serializable
-    data class Languages(
-        val langs: List<String>,
-    )
-
-    fun initialize() {
-        val languages =
-            Json
-                .decodeFromString<Languages>(
-                    MR.files.languages_json.readText(),
-                ).langs
-        supportedLocales = languages.map { Locale.forLanguageTag(it) }
-    }
-
-    fun getSupportedLocales(): List<String> = supportedLocales.map { it.displayLanguage }
+    private val supportedLocales = listOf(Locale.ENGLISH)
 
     fun ctxToLocale(
         ctx: Context,

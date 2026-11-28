@@ -69,7 +69,7 @@ object DownloadManager {
     private val sharedPreferences =
         Injekt.get<Application>().getSharedPreferences(DownloadManager::class.jvmName, Context.MODE_PRIVATE)
 
-    private fun loadDownloadQueue(): List<Int> =
+    internal fun loadDownloadQueue(): List<Int> =
         sharedPreferences
             .getStringSet(DOWNLOAD_QUEUE_KEY, emptySet())
             ?.mapNotNull {
@@ -97,7 +97,7 @@ object DownloadManager {
     fun restoreAndResumeDownloads() {
         scope.launch {
             logger.debug { "restoreAndResumeDownloads: Restore download queue..." }
-            enqueue(loadDownloadQueue())
+            enqueue(loadDownloadQueue(), keepOrder = true)
 
             if (downloadQueue.size > 0) {
                 logger.info { "restoreAndResumeDownloads: Restored download queue, starting downloads..." }
@@ -315,7 +315,10 @@ object DownloadManager {
         return chapterIds
     }
 
-    fun enqueue(chapterIds: List<Int>) {
+    fun enqueue(
+        chapterIds: List<Int>,
+        keepOrder: Boolean = false,
+    ) {
         if (chapterIds.isEmpty()) return
 
         val chapters =
@@ -336,9 +339,17 @@ object DownloadManager {
                     .associateBy { it.id }
             }
 
+        val orderedChapters =
+            if (keepOrder) {
+                val positions = chapterIds.withIndex().associate { it.value to it.index }
+                chapters.sortedBy { positions[it[ChapterTable.id].value] }
+            } else {
+                chapters
+            }
+
         val inputPairs =
             transaction {
-                chapters.map {
+                orderedChapters.map {
                     Pair(
                         // this should be safe because mangas is created above from chapters
                         mangas[it[ChapterTable.manga].value]!!,
@@ -354,6 +365,8 @@ object DownloadManager {
      * Tries to add multiple inputs to queue
      * If any of inputs was actually added to queue, starts the queue
      */
+    // synchronized, or two requests could both add the same chapter
+    @Synchronized
     private fun addMultipleToQueue(inputs: List<Pair<MangaDataClass, ChapterDataClass>>) {
         val size = downloadQueue.size
         val addedChapters = inputs.mapNotNull { addToQueue(it.first, it.second) }
@@ -511,7 +524,7 @@ object DownloadManager {
         logger.debug { "reorder download $download from ${downloadQueue.indexOf(download)} to $to" }
 
         downloadQueue -= download
-        downloadQueue.add(to, download)
+        downloadQueue.add(to.coerceAtMost(downloadQueue.size), download)
 
         return download
     }

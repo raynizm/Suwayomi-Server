@@ -45,7 +45,6 @@ import suwayomi.tachidesk.global.impl.util.Bcrypt
 import suwayomi.tachidesk.global.model.table.UserAccountTable
 import suwayomi.tachidesk.graphql.types.AuthMode
 import suwayomi.tachidesk.graphql.types.DatabaseType
-import suwayomi.tachidesk.i18n.LocalizationHelper
 import suwayomi.tachidesk.manga.impl.backup.proto.ProtoBackupExport
 import suwayomi.tachidesk.manga.impl.download.DownloadManager
 import suwayomi.tachidesk.manga.impl.extension.Extension
@@ -333,12 +332,6 @@ fun applicationSetup() {
     // https://github.com/Suwayomi/Suwayomi-Server/issues/119#issuecomment-894681292 , source Id
     // calculation depends on String.lowercase()
     Locale.setDefault(Locale.ENGLISH)
-
-    // Initialize the localization service
-    LocalizationHelper.initialize()
-    logger.debug {
-        "Localization service initialized. Supported languages: ${LocalizationHelper.getSupportedLocales()}"
-    }
 
     runBlocking {
         runMigrations(applicationDirs) {

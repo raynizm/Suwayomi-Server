@@ -16,6 +16,8 @@ import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.TestInstance
 import suwayomi.tachidesk.manga.impl.download.fileProvider.impl.ArchiveProvider
+import suwayomi.tachidesk.manga.impl.download.model.DownloadQueueItem
+import suwayomi.tachidesk.manga.impl.util.getChapterCachePath
 import suwayomi.tachidesk.manga.impl.util.getChapterCbzPath
 import suwayomi.tachidesk.manga.impl.util.lang.EMPTY
 import suwayomi.tachidesk.manga.model.table.ChapterTable
@@ -94,6 +96,42 @@ class ArchiveProviderTest : ApplicationTest() {
 
             val (secondStream, _) = provider.getImage().executeGetImage(1)
             secondStream.use { assertContentEquals(byteArrayOf(4, 5), it.readBytes()) }
+        }
+
+    @Test
+    fun failedDownloadLeavesNoCbz() =
+        runTest {
+            val (provider, cbzFile) = createFixture("ARCHIVE_PARTIAL_TEST", "6")
+            val cache = File(getChapterCachePath(provider.mangaId, provider.chapterId))
+            cache.mkdirs()
+            File(cache, "001.png").writeBytes(byteArrayOf(1, 2, 3))
+            // reading a directory as a page fails in the middle of packing
+            File(cache, "002").mkdirs()
+            val download = DownloadQueueItem(provider.chapterId, 1, provider.mangaId, 1L, pageCount = 1)
+
+            assertFailsWith<IOException> { provider.download().execute(download, this) { _, _ -> } }
+
+            assertFalse(cbzFile.exists())
+            assertEquals(
+                emptyList(),
+                cbzFile.parentFile
+                    .list()
+                    .orEmpty()
+                    .toList(),
+            )
+            cache.deleteRecursively()
+        }
+
+    @Test
+    fun extractingRefusesEntriesOutsideTheChapterFolder() =
+        runTest {
+            val (provider, cbzFile) = createFixture("ARCHIVE_SLIP_TEST", "7")
+            writeCbz(cbzFile, files = mapOf("../escaped.png" to byteArrayOf(1)))
+            val target = File(cbzFile.parentFile, "chapter")
+
+            assertFailsWith<IOException> { provider.extractCbzFile(cbzFile, target) }
+
+            assertFalse(File(cbzFile.parentFile, "escaped.png").exists())
         }
 
     private suspend fun createFixture(

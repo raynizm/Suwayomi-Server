@@ -85,20 +85,25 @@ fun UserType.requirePermissions(vararg permissions: UserPermission) {
     }
 }
 
-suspend fun getUserFromContext(ctx: Context): UserType {
-    fun cookieValid(): Boolean {
-        val username = ctx.sessionAttribute<String>("logged-in") ?: return false
-        return username == serverConfig.authUsername.value
-    }
+fun isAuthUser(
+    username: String?,
+    password: String?,
+): Boolean = username == serverConfig.authUsername.value && password == serverConfig.authPassword.value
 
-    return when (serverConfig.authMode.value) {
+fun Context.hasValidBasicAuth(): Boolean = basicAuthCredentials()?.let { isAuthUser(it.username, it.password) } == true
+
+/** [sessionUser] is the user name a SIMPLE_LOGIN session was started with */
+fun isLoggedIn(sessionUser: String?): Boolean = sessionUser != null && sessionUser == serverConfig.authUsername.value
+
+suspend fun getUserFromContext(ctx: Context): UserType =
+    when (serverConfig.authMode.value) {
         // NOTE: Basic Auth is expected to have been validated by JavalinSetup
         AuthMode.NONE, AuthMode.BASIC_AUTH -> {
             UserType.Admin(1)
         }
 
         AuthMode.SIMPLE_LOGIN -> {
-            if (cookieValid()) UserType.Admin(1) else UserType.Visitor
+            if (isLoggedIn(ctx.sessionAttribute("logged-in"))) UserType.Admin(1) else UserType.Visitor
         }
 
         AuthMode.UI_LOGIN -> {
@@ -108,22 +113,16 @@ suspend fun getUserFromContext(ctx: Context): UserType {
             getUserFromToken(token)
         }
     }
-}
 
-suspend fun getUserFromWsContext(ctx: WsConnectContext): UserType {
-    fun cookieValid(): Boolean {
-        val username = ctx.sessionAttribute<String>("logged-in") ?: return false
-        return username == serverConfig.authUsername.value
-    }
-
-    return when (serverConfig.authMode.value) {
+suspend fun getUserFromWsContext(ctx: WsConnectContext): UserType =
+    when (serverConfig.authMode.value) {
         // NOTE: Basic Auth is expected to have been validated by JavalinSetup
         AuthMode.NONE, AuthMode.BASIC_AUTH -> {
             UserType.Admin(1)
         }
 
         AuthMode.SIMPLE_LOGIN -> {
-            if (cookieValid()) UserType.Admin(1) else UserType.Visitor
+            if (isLoggedIn(ctx.sessionAttribute("logged-in"))) UserType.Admin(1) else UserType.Visitor
         }
 
         AuthMode.UI_LOGIN -> {
@@ -134,7 +133,6 @@ suspend fun getUserFromWsContext(ctx: WsConnectContext): UserType {
             getUserFromToken(token)
         }
     }
-}
 
 class UnauthorizedException : IllegalStateException("Unauthorized")
 

@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -43,9 +44,8 @@ import suwayomi.tachidesk.server.user.UserPermission
 import suwayomi.tachidesk.server.user.hasPermission
 import java.io.InputStream
 import java.util.Date
-import java.util.Timer
-import java.util.TimerTask
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration.Companion.seconds
 
 object ProtoBackupImport : ProtoBackupBase() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -105,19 +105,14 @@ object ProtoBackupImport : ProtoBackupBase() {
         }
     }
 
+    @OptIn(DelicateCoroutinesApi::class)
     private fun cleanupRestoreState(id: String) {
-        val timer = Timer()
-        val delay = 1000L * 60 // 60 seconds
-
-        timer.schedule(
-            object : TimerTask() {
-                override fun run() {
-                    logger.debug { "cleanupRestoreState: $id (${getRestoreState(id)?.toStatus()?.state})" }
-                    backupRestoreIdToState.remove(id)
-                }
-            },
-            delay,
-        )
+        // not in [scope], which only holds the notifications that are about to be sent
+        GlobalScope.launch {
+            delay(60.seconds)
+            logger.debug { "cleanupRestoreState: $id (${getRestoreState(id)?.toStatus()?.state})" }
+            backupRestoreIdToState.remove(id)
+        }
     }
 
     fun restore(

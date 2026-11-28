@@ -416,6 +416,7 @@ class UserMutation {
         }
 
         val (clientMutationId, newPassword, oldPassword) = input
+        UserCodeService.requireValidPassword(newPassword)
         transaction {
             val currentPassword =
                 UserAccountTable

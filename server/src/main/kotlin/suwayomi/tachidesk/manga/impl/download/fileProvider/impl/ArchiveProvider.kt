@@ -20,8 +20,11 @@ import suwayomi.tachidesk.manga.model.table.ChapterTable
 import suwayomi.tachidesk.server.ApplicationDirs
 import uy.kohesive.injekt.injectLazy
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
+import java.nio.file.Files
 import java.nio.file.NoSuchFileException
+import java.nio.file.StandardCopyOption
 import java.util.zip.Deflater
 
 private val applicationDirs: ApplicationDirs by injectLazy()
@@ -70,10 +73,27 @@ class ArchiveProvider(
 
         withContext(Dispatchers.IO) {
             mangaDownloadFolder.mkdirs()
-            outputFile.createNewFile()
         }
 
-        ZipArchiveOutputStream(outputFile.outputStream()).use { zipOut ->
+        // written under another name, so a failed download never looks like a finished one
+        val tmpFile = File("${outputFile.path}.tmp")
+        try {
+            writeCbz(tmpFile, chapterCacheFolder)
+            Files.move(tmpFile.toPath(), outputFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            tmpFile.delete()
+        }
+
+        if (chapterCacheFolder.exists() && chapterCacheFolder.isDirectory) {
+            chapterCacheFolder.deleteRecursively()
+        }
+    }
+
+    private fun writeCbz(
+        target: File,
+        chapterCacheFolder: File,
+    ) {
+        ZipArchiveOutputStream(target.outputStream()).use { zipOut ->
             zipOut.setMethod(ZipArchiveOutputStream.DEFLATED)
             zipOut.setLevel(Deflater.DEFAULT_COMPRESSION)
             if (chapterCacheFolder.isDirectory) {
@@ -90,10 +110,6 @@ class ArchiveProvider(
                     }
                 }
             }
-        }
-
-        if (chapterCacheFolder.exists() && chapterCacheFolder.isDirectory) {
-            chapterCacheFolder.deleteRecursively()
         }
     }
 
@@ -129,7 +145,7 @@ class ArchiveProvider(
         return if (cbzFile.exists()) cbzFile.length() else 0L
     }
 
-    private fun extractCbzFile(
+    internal fun extractCbzFile(
         cbzFile: File,
         chapterFolder: File,
     ) {
@@ -138,6 +154,9 @@ class ArchiveProvider(
             var zipEntry = zipInputStream.nextEntry
             while (zipEntry != null) {
                 val file = File(chapterFolder, zipEntry.name)
+                if (!file.canonicalFile.startsWith(chapterFolder.canonicalFile)) {
+                    throw IOException("CBZ entry leaves the chapter folder: ${zipEntry.name}")
+                }
                 if (!file.exists()) {
                     file.parentFile.mkdirs()
                     file.createNewFile()

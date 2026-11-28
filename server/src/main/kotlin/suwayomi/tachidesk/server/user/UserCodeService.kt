@@ -172,6 +172,9 @@ object UserCodeService {
         code: String,
         newPassword: String,
     ): Int {
+        // checked before the code is claimed, a rejected input must not use it up
+        requireValidPassword(newPassword)
+
         val now = now()
 
         val match =
@@ -212,6 +215,10 @@ object UserCodeService {
         username: String,
         password: String,
     ): Int {
+        // checked before the code is claimed, a rejected input must not use it up
+        requireValidUsername(username)
+        requireValidPassword(password)
+
         val now = now()
 
         val match =
@@ -332,6 +339,25 @@ object UserCodeService {
         }
     }
 
+    private fun requireValidUsername(username: String) {
+        require(username.isNotBlank()) {
+            "Username cannot be blank"
+        }
+        require(username.length <= 64) {
+            "Username too long"
+        }
+    }
+
+    fun requireValidPassword(password: String) {
+        require(password.isNotEmpty()) {
+            "Password cannot be empty"
+        }
+        // bcrypt cannot hash more
+        require(password.toByteArray().size <= 72) {
+            "Password too long"
+        }
+    }
+
     /**
      * Creates a user account with the USER role. When [permissions] is null, the default
      * permissions are granted; otherwise exactly the given set is granted (an empty list grants
@@ -342,12 +368,8 @@ object UserCodeService {
         password: String,
         permissions: List<UserPermission>?,
     ): Int {
-        require(username.isNotBlank()) {
-            "Username cannot be blank"
-        }
-        require(username.length <= 64) {
-            "Username too long"
-        }
+        requireValidUsername(username)
+        requireValidPassword(password)
 
         return transaction {
             val userId =
