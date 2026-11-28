@@ -70,7 +70,7 @@ Run `./gradlew server:downloadWebUI server:shadowJar`, the resulting built jar f
 Delete `server/src/main/resources/WebUI.zip` if exists from previous runs, then run `./gradlew server:shadowJar`, the resulting built jar file will be `server/build/Suwayomi-Server-vX.Y.Z-rxxx.jar`.
 
 ### building the Windows package
-First Build the jar, then cd into the `scripts` directory and run `./windows-bundler.sh win32` or `./windows-bundler.sh win64` depending on the target architecture, the resulting built zip package file will be `server/build/Suwayomi-Server-vX.Y.Z-rxxx-winXX.zip`.
+First build the jar, then run `scripts/bundler.sh windows-x64` from the project root.
 
 ## Running in development mode
 run `./gradlew :server:run --stacktrace` to run the server

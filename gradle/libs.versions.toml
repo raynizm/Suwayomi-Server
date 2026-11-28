@@ -52,7 +52,6 @@ okio = "com.squareup.okio:okio:3.18.2"
 
 # Javalin api
 javalin-core = { module = "io.javalin:javalin", version.ref = "javalin" }
-javalin-openapi = { module = "io.javalin:javalin-openapi", version.ref = "javalin" }
 javalin-rendering = { module = "io.javalin:javalin-rendering-jte", version.ref = "javalin" }
 jackson-databind = { module = "tools.jackson.core:jackson-databind", version.ref = "jackson" }
 jackson-kotlin = { module = "tools.jackson.module:jackson-module-kotlin", version.ref = "jackson" }
@@ -63,7 +62,6 @@ kte = { module = "gg.jte:jte-kotlin", version.ref = "jte" }
 # GraphQL
 graphql-kotlin-server = { module = "com.expediagroup:graphql-kotlin-server", version.ref = "graphqlkotlin" }
 graphql-kotlin-scheme = { module = "com.expediagroup:graphql-kotlin-schema-generator", version.ref = "graphqlkotlin" }
-graphql-java-scalars = "com.graphql-java:graphql-java-extended-scalars:22.0"
 
 # Exposed ORM
 exposed-core = { module = "org.jetbrains.exposed:exposed-core", version.ref = "exposed" }
@@ -237,7 +235,6 @@ okhttp = [
 ]
 javalin = [
     "javalin-core",
-    #"javalin-openapi",
     "javalin-rendering",
     "jte",
 ]
