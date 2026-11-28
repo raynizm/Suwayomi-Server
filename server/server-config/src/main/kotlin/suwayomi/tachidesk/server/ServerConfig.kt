@@ -118,51 +118,7 @@ class ServerConfig(
         excludeFromBackup = true,
     )
 
-    val socksProxyEnabled: MutableStateFlow<Boolean> by BooleanSetting(
-        protoNumber = 3,
-        group = SettingGroup.PROXY,
-        privacySafe = true,
-        defaultValue = false,
-    )
-
-    val socksProxyVersion: MutableStateFlow<Int> by IntSetting(
-        protoNumber = 4,
-        group = SettingGroup.PROXY,
-        privacySafe = true,
-        defaultValue = 5,
-        min = 4,
-        max = 5,
-    )
-
-    val socksProxyHost: MutableStateFlow<String> by StringSetting(
-        protoNumber = 5,
-        group = SettingGroup.PROXY,
-        privacySafe = false,
-        defaultValue = "",
-    )
-
-    val socksProxyPort: MutableStateFlow<String> by StringSetting(
-        protoNumber = 6,
-        group = SettingGroup.PROXY,
-        privacySafe = false,
-        defaultValue = "",
-    )
-
-    val socksProxyUsername: MutableStateFlow<String> by StringSetting(
-        protoNumber = 7,
-        group = SettingGroup.PROXY,
-        privacySafe = false,
-        defaultValue = "",
-        excludeFromBackup = true,
-    )
-
-    val socksProxyPassword: MutableStateFlow<String> by StringSetting(
-        protoNumber = 8,
-        group = SettingGroup.PROXY,
-        privacySafe = false,
-        defaultValue = "",
-        excludeFromBackup = true,
-    )
+    // protoNumbers 3-8 belonged to removed settings, do not reuse them
 
     val webUIFlavor: MutableStateFlow<WebUIFlavor> by EnumSetting(
         protoNumber = 9,
@@ -521,52 +477,7 @@ class ServerConfig(
         excludeFromBackup = true,
     )
 
-    val flareSolverrEnabled: MutableStateFlow<Boolean> by BooleanSetting(
-        protoNumber = 43,
-        group = SettingGroup.CLOUDFLARE,
-        privacySafe = true,
-        defaultValue = false,
-        excludeFromBackup = true,
-    )
-
-    val flareSolverrUrl: MutableStateFlow<String> by StringSetting(
-        protoNumber = 44,
-        group = SettingGroup.CLOUDFLARE,
-        privacySafe = false,
-        defaultValue = "http://localhost:8191",
-    )
-
-    val flareSolverrTimeout: MutableStateFlow<Int> by IntSetting(
-        protoNumber = 45,
-        group = SettingGroup.CLOUDFLARE,
-        privacySafe = true,
-        defaultValue = 60.seconds.inWholeSeconds.toInt(),
-        min = 0,
-        description = "Time in seconds",
-    )
-
-    val flareSolverrSessionName: MutableStateFlow<String> by StringSetting(
-        protoNumber = 46,
-        group = SettingGroup.CLOUDFLARE,
-        privacySafe = false,
-        defaultValue = "suwayomi",
-    )
-
-    val flareSolverrSessionTtl: MutableStateFlow<Int> by IntSetting(
-        protoNumber = 47,
-        group = SettingGroup.CLOUDFLARE,
-        privacySafe = true,
-        defaultValue = 15.minutes.inWholeMinutes.toInt(),
-        min = 0,
-        description = "Time in minutes",
-    )
-
-    val flareSolverrAsResponseFallback: MutableStateFlow<Boolean> by BooleanSetting(
-        protoNumber = 48,
-        group = SettingGroup.CLOUDFLARE,
-        privacySafe = true,
-        defaultValue = false,
-    )
+    // protoNumbers 43-48 belonged to removed settings, do not reuse them
 
     @Deprecated("Now per-user")
     val opdsUseBinaryFileSizes: MutableStateFlow<Boolean> by MigratedConfigValue(

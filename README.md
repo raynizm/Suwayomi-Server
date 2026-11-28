@@ -60,7 +60,6 @@ You can use Mihon (Tachiyomi) to access your Suwayomi-Server. For more info look
 - Backup and restore support powered by Mihon (Tachiyomi)-compatible Backups
 - Automated backup creations
 - Tracking via [MyAnimeList](https://myanimelist.net/), [AniList](https://anilist.co/), [MangaUpdates](https://www.mangaupdates.com/), etc.
-- [FlareSolverr](https://github.com/FlareSolverr/FlareSolverr) support to bypass Cloudflare protection
 - Automated WebUI updates (supports the default WebUI and VUI)
 - OPDS and OPDS-PSE support (endpoint: `/api/opds/v1.2`)
 

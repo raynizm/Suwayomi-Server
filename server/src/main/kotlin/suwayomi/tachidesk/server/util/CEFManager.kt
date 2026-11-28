@@ -155,8 +155,6 @@ object CEFManager {
                     LogSeverity.LOGSEVERITY_DEFAULT
                 },
             ) { config ->
-                buildSocksProxyUrl()?.let { config.appArgsAsList.add("--proxy-server=$it") }
-
                 // this is essentially https://github.com/JetBrains/jcef/blob/5b93e5b916068316f1c8e7f8a59bf958d5ffd6e1/java/org/cef/CefApp.java#L777
                 // we do this here because JCEF has no mechanism to tell us that initalization failed, they just record in an inaccessible future
                 val os = Platform.current.os

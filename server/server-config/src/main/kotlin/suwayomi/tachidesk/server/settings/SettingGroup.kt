@@ -5,7 +5,6 @@ enum class SettingGroup(
 ) {
     NETWORK("Network"),
     DATABASE("Database"),
-    PROXY("Proxy"),
     WEB_UI("WebUI"),
     DOWNLOADER("Downloader"),
     EXTENSION("Extension/Source"),
@@ -14,7 +13,6 @@ enum class SettingGroup(
     MISC("Misc"),
     BACKUP("Backup"),
     LOCAL_SOURCE("Local source"),
-    CLOUDFLARE("Cloudflare"),
     OPDS("OPDS"),
     KOREADER_SYNC("KOReader sync"),
     WEB_VIEW("WebView"),

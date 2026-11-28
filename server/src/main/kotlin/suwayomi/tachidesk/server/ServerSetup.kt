@@ -76,8 +76,6 @@ import xyz.nulldev.ts.config.initLoggerConfig
 import xyz.nulldev.ts.config.setLogLevelFor
 import xyz.nulldev.ts.config.updateFileAppender
 import java.io.File
-import java.net.Authenticator
-import java.net.PasswordAuthentication
 import java.security.Security
 import java.util.Locale
 import kotlin.random.Random
@@ -117,15 +115,6 @@ class LooperThread : Thread() {
         Looper.loop()
     }
 }
-
-data class ProxySettings(
-    val proxyEnabled: Boolean,
-    val socksProxyVersion: Int,
-    val proxyHost: String,
-    val proxyPort: String,
-    val proxyUsername: String,
-    val proxyPassword: String,
-)
 
 data class DatabaseSettings(
     val databaseType: DatabaseType,
@@ -409,59 +398,6 @@ fun applicationSetup() {
             } catch (e: Throwable) {
                 // cover both java.lang.Exception and java.lang.Error
                 logger.error(e) { "Failed to create/remove SystemTray due to" }
-            }
-        },
-        ignoreInitialValue = false,
-    )
-
-    // socks proxy settings
-    serverConfig.subscribeTo(
-        combine<Any, ProxySettings>(
-            serverConfig.socksProxyEnabled,
-            serverConfig.socksProxyVersion,
-            serverConfig.socksProxyHost,
-            serverConfig.socksProxyPort,
-            serverConfig.socksProxyUsername,
-            serverConfig.socksProxyPassword,
-        ) { vargs ->
-            ProxySettings(
-                vargs[0] as Boolean,
-                vargs[1] as Int,
-                vargs[2] as String,
-                vargs[3] as String,
-                vargs[4] as String,
-                vargs[5] as String,
-            )
-        }.distinctUntilChanged(),
-        { (proxyEnabled, proxyVersion, proxyHost, proxyPort, proxyUsername, proxyPassword) ->
-            logger.info {
-                "Socks Proxy changed - enabled=$proxyEnabled address=$proxyHost:$proxyPort , username=[REDACTED], password=[REDACTED]"
-            }
-            if (proxyEnabled) {
-                System.setProperty("socksProxyHost", proxyHost)
-                System.setProperty("socksProxyPort", proxyPort)
-                System.setProperty("socksProxyVersion", proxyVersion.toString())
-
-                Authenticator.setDefault(
-                    object : Authenticator() {
-                        override fun getPasswordAuthentication(): PasswordAuthentication? {
-                            if (requestingProtocol.startsWith("SOCKS", ignoreCase = true)) {
-                                return PasswordAuthentication(
-                                    proxyUsername,
-                                    proxyPassword.toCharArray(),
-                                )
-                            }
-
-                            return null
-                        }
-                    },
-                )
-            } else {
-                System.clearProperty("socksProxyHost")
-                System.clearProperty("socksProxyPort")
-                System.clearProperty("socksProxyVersion")
-
-                Authenticator.setDefault(null)
             }
         },
         ignoreInitialValue = false,

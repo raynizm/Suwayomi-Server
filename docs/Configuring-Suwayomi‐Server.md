@@ -29,24 +29,6 @@ server.corsAllowedOrigins = []
 - `server.ip` can be an IP or domain name.
 - `server.corsAllowedOrigins` lists other websites that may use the API while `server.authMode` is `none`, for example `["http://localhost:3000"]`. The server's own address is always allowed. Add the address here if you use a separately hosted web client, or a reverse proxy that changes the `Host` header.
 
-### Socks5 proxy
-```
-server.socksProxyEnabled = false
-server.socksProxyVersion = 5 # 4 or 5
-server.socksProxyHost = ""
-server.socksProxyPort = ""
-server.socksProxyUsername = ""
-server.socksProxyPassword = ""
-```
-This section directs Suwayomi to connect to the network through a proxy server. 
-
-An example configuration can be:
-```
-server.socksProxyEnabled = true
-server.socksProxyHost = "yourproxyhost.com"
-server.socksProxyPort = "8080"
-```
-
 ### webUI
 ```
 server.webUIEnabled = true
@@ -213,26 +195,6 @@ server.autoBackupIncludeUserSettings = true
 server.localSourcePath = ""
 ```
 - `server.localSourcePath = ""` the path from where local manga are loaded, if the value is empty, the default directory `local` inside [the data directory](https://github.com/Suwayomi/Suwayomi-Server/wiki/The-Data-Directory) will be used. If you are on Windows the slashes `\` needs to be doubled(`\\`) or replaced with `/`
-
-### Cloudflare bypass
-```
-server.flareSolverrEnabled = false
-server.flareSolverrUrl = "http://localhost:8191"
-server.flareSolverrTimeout = 60 # time in seconds
-server.flareSolverrSessionName = "suwayomi"
-server.flareSolverrSessionTtl = 15 # time in minutes
-server.flareSolverrAsResponseFallback = false
-```
-- `server.flareSolverrEnabled = false` controls if Suwayomi attempts to connect to FlareSolverr if a CloudFlare challenge is detected.
-- `server.flareSolverrUrl = "http://localhost:8191"` sets the address where Suwayomi attempts to connect to FlareSolverr. The instance needs to run and be accessible from the server where Suwayomi is running for CloudFlare bypass to work.
-- `server.flareSolverrTimeout = 60` sets the timeout to wait for FlareSolverr to solve a given challenge in seconds.
-- `server.flareSolverrSessionName = "suwayomi"` sets the session name that FlareSolverr should use. Tells FlareSolverr which set of cookies to use.
-- `server.flareSolverrSessionTtl = 15` sets the time for how long sessions in FlareSolverr should live in minutes. After this time, FlareSolverr will forget cookies.
-- `server.flareSolverrAsResponseFallback = false` allows Suwayomi to use the contents of the request that FlareSolverr received in case Suwayomi sees a CloudFlare challenge but FlareSolverr does not (which prevents it from solving the challenge).
-
-**Note:** Byparr is a popular alternative to FlareSolverr. It uses the same API schema as FlareSolverr, so you can also configure the address of a Byparr instance in `server.flareSolverrUrl`.
-
-**Note:** The example [docker-compose.yml file](https://github.com/Suwayomi/Suwayomi-Server-docker/blob/main/docker-compose.yml) contains everything you need to get started with Suwayomi+Byparr.
 
 ### OPDS
 ```

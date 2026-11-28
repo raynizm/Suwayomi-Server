@@ -100,7 +100,7 @@ class NetworkHelper(
             // }
 
             builder.addInterceptor(
-                CloudflareInterceptor(setUserAgent = { userAgent.value = it }),
+                CloudflareInterceptor(),
             )
 
             // when (preferences.dohProvider().get()) {
